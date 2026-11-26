@@ -11,13 +11,13 @@
     },
     "require": {
         "php": "^8.2",
-        "codeigniter4/framework": "^4.7.5",
-        "firebase/php-jwt": "^7.2.1"
+        "codeigniter4/framework": "^4.7",
+        "firebase/php-jwt": "^7.2"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24.1",
         "mikey179/vfsstream": "^1.6.12",
-        "phpunit/phpunit": "^10.5.66"
+        "phpunit/phpunit": "^10.5"
     },
     "autoload": {
         "psr-4": {
