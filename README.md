@@ -28,6 +28,14 @@ to your `app` folder. The affected files can be copied or merged from
 Copy `env` to `.env` and tailor for your app, specifically the baseURL
 and any database settings.
 
+## Docker
+
+The container runs as an unprivileged user, listens on `PORT` (default `10000`),
+and serves only the `public` directory. Set `ENCRYPTION_KEY` to a stable secret
+of at least 32 characters in the deployment environment; do not generate a new
+key at container startup, since that makes previously encrypted data unreadable.
+For local use, generate a key once with `php spark key:generate`.
+
 ## Important Change with index.php
 
 `index.php` is no longer in the root of the project! It has been moved inside the *public* folder,

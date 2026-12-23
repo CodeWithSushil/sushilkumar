@@ -1,15 +1,12 @@
-FROM php:8.5-fpm
+FROM php:8.5-cli
 
 # Install required system packages and PHP extensions
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libicu-dev \
     libsqlite3-dev \
     unzip \
-    git \
-    && docker-php-ext-configure pdo_sqlite --with-pdo-sqlite=/usr \
     && docker-php-ext-install \
         intl \
-        pdo \
         pdo_sqlite \
     && rm -rf /var/lib/apt/lists/*
 
@@ -17,6 +14,10 @@ RUN apt-get update && apt-get install -y \
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app
+
+ENV CI_ENVIRONMENT=production
+
+COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 
 # Copy Composer files first for better Docker caching
 COPY composer.json composer.lock ./
@@ -31,6 +32,7 @@ RUN composer install \
 
 # Copy application
 COPY . .
+COPY .env.example .env
 
 # Make CodeIgniter writable directory available
 RUN mkdir -p \
@@ -38,12 +40,14 @@ RUN mkdir -p \
     writable/logs \
     writable/session \
     writable/uploads \
-    && chmod -R 775 writable
+    && chown -R www-data:www-data writable \
+    && chmod -R 750 writable \
+    && chown www-data:www-data .env \
+    && chmod 640 .env
 
-RUN chmod +x docker/entrypoint.sh
-# Render provides PORT
+RUN chmod 755 docker/entrypoint.sh
+
 EXPOSE 10000
 
-# CodeIgniter 4 public directory
-#CMD ["sh", "-c", "php -S 0.0.0.0:${PORT:-10000} -t public"]
+USER www-data
 ENTRYPOINT ["./docker/entrypoint.sh"]
