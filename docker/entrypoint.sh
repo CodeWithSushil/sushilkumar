@@ -1,23 +1,30 @@
 #!/usr/bin/env bash
 
-set -e
+set -Eeuo pipefail
 
-echo "==> Creating .env..."
-if [ ! -f .env ]; then
-    cp .env.example .env
+if [[ -z "${ENCRYPTION_KEY:-}" ]]; then
+    echo "ENCRYPTION_KEY must be set to a persistent secret." >&2
+    exit 1
+fi
+if (( ${#ENCRYPTION_KEY} < 32 )); then
+    echo "ENCRYPTION_KEY must be at least 32 characters long." >&2
+    exit 1
 fi
 
-echo "==> Setting production environment..."
-php spark env production
+PORT="${PORT:-10000}"
+if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]]; then
+    echo "PORT must be a number between 1 and 65535." >&2
+    exit 1
+fi
 
-echo "==> Generating application key..."
-php spark key:generate
+PORT_NUMBER=$((10#$PORT))
+if (( PORT_NUMBER < 1 || PORT_NUMBER > 65535 )); then
+    echo "PORT must be a number between 1 and 65535." >&2
+    exit 1
+fi
 
-echo "===> Generating migration"
+echo "==> Running database migrations..."
 php spark migrate
 
-echo "application Optimize"
-php spark optimize
-
-echo "==> Starting CodeIgniter..."
-exec php -S 0.0.0.0:8000 -t public
+echo "==> Starting CodeIgniter on port ${PORT_NUMBER}..."
+exec php -S "0.0.0.0:${PORT_NUMBER}" -t public public/index.php
