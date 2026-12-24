@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHP ${{ matrix.php-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version:
+          - "8.2"
+          - "8.5"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+          tools: composer:v2
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-${{ matrix.php-version }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-${{ matrix.php-version }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Validate Composer configuration
+        run: composer validate --strict
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          mkdir -p writable/cache writable/logs writable/session writable/uploads
+          test -w writable/cache
+          test -w writable/logs
+          test -w writable/session
+          test -w writable/uploads
+
+      - name: Check PHP syntax
+        run: find app public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Run PHPUnit
+        run: composer test
+
+      - name: Verify encryption key generation
+        run: |
+          php spark key:generate
+          grep -Eq '^encryption\.key = (hex2bin|base64):.+' .env
+
+  production-optimize:
+    name: Verify production optimization
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5"
+          extensions: intl, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+          tools: composer:v2
+
+      - name: Install production dependencies
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare runtime directories
+        run: |
+          cp .env.example .env
+          mkdir -p writable/cache writable/logs writable/session writable/uploads
+
+      - name: Optimize for production
+        run: php spark optimize
+
+      - name: Verify optimized configuration
+        run: |
+          grep -Fq 'public bool $configCacheEnabled = true;' app/Config/Optimize.php
+          grep -Fq 'public bool $locatorCacheEnabled = true;' app/Config/Optimize.php
