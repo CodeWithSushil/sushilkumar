@@ -1,0 +1,13 @@
+/.github export-ignore
+/.github/** export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.env.example export-ignore
+.dockerignore export-ignore
+/docker export-ignore
+/docker/** export-ignore
+Dockerfile export-ignore
+docker-compose.yml export-ignore
+/tests export-ignore
+/tests/** export-ignore
+phpunit.dist.xml export-ignore
